@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bảng điều khiển chỉ tiêu kinh doanh — Điện lực Lộc Ninh</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg: #0a1628;
+    --bg-panel: #10233b;
+    --bg-panel-2: #142c48;
+    --grid-line: rgba(160,195,225,0.10);
+    --copper: #f0a468;
+    --copper-bright: #ffc48a;
+    --volt: #5eead4;
+    --volt-dim: rgba(94,234,212,0.16);
+    --danger: #f4867f;
+    --danger-dim: rgba(244,134,127,0.16);
+    --text-hi: #f1f6fa;
+    --text-mid: #b7cbdb;
+    --text-low: #7e97ab;
+    --border: rgba(170,205,230,0.16);
+    --font-display: 'Archivo', sans-serif;
+    --font-body: 'Inter', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(240,164,104,0.10), transparent 60%),
+      radial-gradient(ellipse 700px 500px at 100% 0%, rgba(94,234,212,0.08), transparent 60%);
+    color: var(--text-hi);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    padding: 28px 20px 60px;
+  }
+  .wrap{ max-width: 1280px; margin: 0 auto; }
+
+  /* ===== Header / signature oscilloscope ===== */
+  header{
+    position: relative;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: linear-gradient(180deg, var(--bg-panel), var(--bg-panel-2));
+    padding: 26px 28px 22px;
+    margin-bottom: 22px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.25), 0 10px 28px rgba(0,0,0,0.22);
+  }
+  header .eyebrow{
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--volt);
+    display:flex; align-items:center; gap:8px;
+  }
+  header .eyebrow .dot{ width:6px;height:6px;border-radius:50%; background:var(--volt); box-shadow:0 0 8px var(--volt); animation: pulse 2s infinite ease-in-out; }
+  @keyframes pulse{ 0%,100%{ opacity:1 } 50%{ opacity:.35 } }
+  header h1{
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: clamp(24px, 3.4vw, 34px);
+    margin: 8px 0 4px;
+    letter-spacing: -0.01em;
+  }
+  header .sub{ color: var(--text-mid); font-size: 14px; max-width: 620px; line-height:1.5; }
+  .scope{
+    position: absolute;
+    right: 0; top: 0; bottom: 0;
+    width: 46%;
+    min-width: 300px;
+    opacity: 0.9;
+  }
+  @media (max-width: 780px){ .scope{ display:none; } }
+
+  .meta-row{
+    display:flex; gap: 26px; margin-top: 18px; flex-wrap: wrap;
+  }
+  .meta-item{ font-family: var(--font-mono); font-size:12px; color:var(--text-low); }
+  .meta-item b{ color: var(--text-hi); font-weight:500; }
+
+  /* ===== Month tabs ===== */
+  .tabs{
+    display:flex; gap:6px; margin-bottom:20px; flex-wrap:wrap;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0;
+  }
+  .tab{
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--text-mid);
+    background: transparent;
+    border: none;
+    padding: 10px 16px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: color .15s, border-color .15s;
+    white-space: nowrap;
+  }
+  .tab:hover{ color: var(--text-hi); }
+  .tab.active{ color: var(--copper-bright); border-bottom-color: var(--copper); }
+
+  /* ===== KPI grid ===== */
+  .kpi-grid{
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  @media (max-width: 980px){ .kpi-grid{ grid-template-columns: repeat(3,1fr); } }
+  @media (max-width: 600px){ .kpi-grid{ grid-template-columns: repeat(2,1fr); } }
+
+  .kpi{
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 14px 12px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+    text-align: center;
+  }
+  .kpi .label{
+    font-size: 11px; color: var(--text-low); text-transform: uppercase;
+    letter-spacing: 0.05em; margin-bottom: 8px; font-family: var(--font-mono);
+    min-height: 28px;
+  }
+  .kpi .value{
+    font-family: var(--font-display); font-weight:700; font-size: 20px; color: var(--text-hi);
+    line-height:1.15;
+  }
+  .kpi .value .unit{ font-size: 11px; color: var(--text-low); font-weight:500; margin-left:4px; font-family: var(--font-body);}
+  .kpi .delta{ margin-top:8px; font-family: var(--font-mono); font-size:11.5px; display:flex; align-items:center; justify-content:center; gap:5px; }
+  .delta.up{ color: var(--volt); }
+  .delta.down{ color: var(--danger); }
+  .delta.flat{ color: var(--text-low); }
+  .kpi .extra-line{ margin-top:6px; font-family: var(--font-mono); font-size:11px; color: var(--text-mid); }
+  .kpi .spark-bg{ position:absolute; right:0; bottom:0; opacity:0.5; }
+
+  /* ===== Panels ===== */
+  .panels{
+    display:grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-bottom: 16px;
+  }
+  @media (max-width: 900px){ .panels{ grid-template-columns: 1fr; } }
+  .panel{
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.2), 0 8px 22px rgba(0,0,0,0.18);
+  }
+  .panel h3{
+    font-family: var(--font-display); font-size: 15px; font-weight:700; margin: 0 0 2px;
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .panel .desc{ font-size:12px; color:var(--text-low); margin-bottom: 14px; }
+  .chart-box{ position:relative; height: 260px; }
+  .chart-box.tall{ height: 320px; }
+
+  .legend-pills{ display:flex; gap:10px; flex-wrap:wrap; font-family:var(--font-mono); font-size:11px; color:var(--text-mid); }
+  .legend-pills span{ display:inline-flex; align-items:center; gap:5px; }
+  .legend-pills .sw{ width:9px; height:9px; border-radius:2px; display:inline-block; }
+
+  /* ===== Progress table ===== */
+  table.progress{ width:100%; border-collapse: collapse; font-size: 13px; }
+  table.progress th{
+    text-align:left; font-family: var(--font-mono); font-size:10.5px; color:var(--text-low);
+    text-transform:uppercase; letter-spacing:0.04em; padding: 6px 8px; border-bottom:1px solid var(--border);
+  }
+  table.progress td{ padding: 9px 8px; border-bottom: 1px solid rgba(170,205,230,0.08); vertical-align: middle; }
+  table.progress tr:last-child td{ border-bottom:none; }
+  table.progress .name{ color: var(--text-hi); font-size:13px; }
+  table.progress .num{ font-family: var(--font-mono); color: var(--text-mid); text-align:right; }
+  .bar-track{ background: rgba(170,205,230,0.10); border-radius: 5px; height:7px; width:100%; overflow:hidden; }
+  .bar-fill{ height:100%; border-radius:5px; background: linear-gradient(90deg, var(--copper), var(--copper-bright)); }
+  .bar-fill.over{ background: linear-gradient(90deg, var(--volt), #7fe8de); }
+
+  /* ===== Status badges ===== */
+  .badge{
+    font-family: var(--font-mono); font-size:11px; padding: 3px 9px; border-radius: 20px; font-weight:600;
+    display:inline-block;
+  }
+  .badge.dat{ background: var(--volt-dim); color: var(--volt); }
+  .badge.kodat{ background: var(--danger-dim); color: var(--danger); }
+
+  .forecast-grid{ display:grid; grid-template-columns: 1fr 1fr 1fr; gap:10px; margin-top:6px; }
+  @media (max-width:560px){ .forecast-grid{ grid-template-columns: 1fr; } }
+  .forecast-card{ border:1px solid var(--border); border-radius:8px; padding:12px; background: var(--bg-panel-2); }
+  .forecast-card .fname{ font-size:12px; color:var(--text-mid); margin-bottom:6px; }
+  .forecast-card .frow{ display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:12px; color:var(--text-low); margin-top:2px;}
+  .forecast-card .frow b{ color:var(--text-hi); font-weight:500; }
+
+  .contracts-stats{ display:grid; grid-template-columns: repeat(3, 1fr); gap: 12px; height: 260px; align-content:center; }
+  .cstat{ border:1px solid var(--border); border-radius:10px; padding: 18px 14px; background: var(--bg-panel-2); text-align:center; }
+  .cstat .clabel{ font-family: var(--font-mono); font-size:11px; color: var(--text-low); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:10px; }
+  .cstat .cval{ font-family: var(--font-display); font-weight:800; font-size: 28px; color: var(--text-hi); line-height:1.1; }
+  .cstat .cshare{ margin-top:8px; font-family: var(--font-mono); font-size:12px; color: var(--copper-bright); }
+  .cstat.total .cval{ color: var(--volt); }
+  .cstat.total .cshare{ color: var(--text-low); }
+  @media (max-width: 560px){ .contracts-stats{ grid-template-columns: 1fr; height:auto; } }
+
+  footer{ text-align:center; color: var(--text-low); font-family: var(--font-mono); font-size: 11px; margin-top: 30px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow"><span class="dot"></span> BÁO CÁO NỘI BỘ · CÔNG TY ĐIỆN LỰC ĐỒNG NAI</div>
+    <h1>Chỉ tiêu kinh doanh — Điện lực Lộc Ninh</h1>
+    <div class="sub">Tổng hợp tình hình thực hiện các chỉ tiêu kinh doanh theo từng tháng, năm 2026. Chọn tháng để xem chi tiết kế hoạch, thực hiện và mức chênh lệch.</div>
+    <div class="meta-row">
+      <div class="meta-item">KỲ BÁO CÁO <b>Tháng 01 – 06 / 2026</b></div>
+      <div class="meta-item">ĐƠN VỊ <b>Điện lực Lộc Ninh</b></div>
+      <div class="meta-item">CẬP NHẬT <b>03/07/2026</b></div>
+    </div>
+    <svg class="scope" viewBox="0 0 600 260" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="scopeLine" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#f0a468" stop-opacity="0.9"/>
+          <stop offset="100%" stop-color="#5eead4" stop-opacity="0.9"/>
+        </linearGradient>
+      </defs>
+      <g stroke="rgba(170,205,230,0.14)" stroke-width="1">
+        <line x1="0" y1="43" x2="600" y2="43"/>
+        <line x1="0" y1="86" x2="600" y2="86"/>
+        <line x1="0" y1="130" x2="600" y2="130"/>
+        <line x1="0" y1="173" x2="600" y2="173"/>
+        <line x1="0" y1="216" x2="600" y2="216"/>
+        <line x1="60" y1="0" x2="60" y2="260"/>
+        <line x1="150" y1="0" x2="150" y2="260"/>
+        <line x1="240" y1="0" x2="240" y2="260"/>
+        <line x1="330" y1="0" x2="330" y2="260"/>
+        <line x1="420" y1="0" x2="420" y2="260"/>
+        <line x1="510" y1="0" x2="510" y2="260"/>
+      </g>
+      <path id="wavePath" d="M -20 130 Q 20 40, 60 130 T 140 130 T 220 130 T 300 130 T 380 130 T 460 130 T 540 130 T 620 130" fill="none" stroke="url(#scopeLine)" stroke-width="2.5" opacity="0.85"/>
+    </svg>
+  </header>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <div class="panels">
+    <div class="panel">
+      <h3>Doanh thu &amp; Điện thương phẩm lũy kế theo tháng</h3>
+      <div class="desc">Sản lượng điện thương phẩm (cột) và doanh thu tiền điện lũy kế (đường) — 6 tháng đầu năm 2026</div>
+      <div class="chart-box tall"><canvas id="chartRevenue"></canvas></div>
+    </div>
+    <div class="panel">
+      <h3>Tỷ lệ tổn thất điện năng</h3>
+      <div class="desc">Tỷ lệ tổn thất lũy kế theo cấp điện áp (%)</div>
+      <div class="chart-box tall"><canvas id="chartLoss"></canvas></div>
+    </div>
+  </div>
+
+  <div class="panels">
+    <div class="panel">
+      <h3>Giá bán điện bình quân</h3>
+      <div class="desc">So sánh giá bán điện thực hiện tháng với kế hoạch (đ/kWh)</div>
+      <div class="chart-box"><canvas id="chartPrice"></canvas></div>
+    </div>
+    <div class="panel">
+      <h3>Khách hàng phát triển mới &amp; Tổng hợp đồng</h3>
+      <div class="desc">Số khách hàng phát triển mới trong tháng và lũy kế</div>
+      <div class="chart-box"><canvas id="chartCustomers"></canvas></div>
+    </div>
+  </div>
+
+  <div class="panels">
+    <div class="panel">
+      <h3>Cơ cấu hợp đồng mua bán điện hiện có</h3>
+      <div class="desc">Hợp đồng sinh hoạt và ngoài sinh hoạt trong tổng số HĐMBĐ, theo tháng đang chọn</div>
+      <div class="contracts-stats" id="contractsStats"></div>
+    </div>
+    <div class="panel">
+      <h3>Tổng số HĐMBĐ hiện có theo tháng</h3>
+      <div class="desc">Diễn biến tổng số hợp đồng mua bán điện qua các tháng</div>
+      <div class="chart-box"><canvas id="chartContractsTrend"></canvas></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom:16px;">
+    <h3>Tiến độ công tác định kỳ (lũy kế / kế hoạch năm)</h3>
+    <div class="desc">Tỷ lệ hoàn thành lũy kế so với chỉ tiêu kế hoạch cả năm, tính đến tháng đang chọn</div>
+    <table class="progress" id="progressTable">
+      <thead>
+        <tr><th>Chỉ tiêu</th><th style="text-align:right">Kế hoạch năm</th><th style="text-align:right">Lũy kế</th><th style="width:220px">Tiến độ</th><th style="text-align:right">%</th></tr>
+      </thead>
+      <tbody id="progressBody"></tbody>
+    </table>
+  </div>
+
+  <div class="panel" style="margin-bottom:16px;">
+    <h3>Tiến độ công tác truy thu (lũy kế / kế hoạch năm)</h3>
+    <div class="desc">Tỷ lệ hoàn thành lũy kế so với chỉ tiêu kế hoạch cả năm cho công tác truy thu, tính đến tháng đang chọn</div>
+    <table class="progress" id="truyThuTable">
+      <thead>
+        <tr><th>Chỉ tiêu</th><th style="text-align:right">Kế hoạch năm</th><th style="text-align:right">Lũy kế</th><th style="width:220px">Tiến độ</th><th style="text-align:right">%</th></tr>
+      </thead>
+      <tbody id="truyThuBody"></tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h3>Dự báo phụ tải điện thương phẩm</h3>
+    <div class="desc">So sánh kế hoạch dự báo với sản lượng thực tế trong tháng đang chọn</div>
+    <div class="forecast-grid" id="forecastGrid"></div>
+  </div>
+
+  <footer>Bảng điều khiển tạo tự động từ báo cáo "Bảng tổng hợp tình hình thực hiện các chỉ tiêu kinh doanh" · Chỉ dùng nội bộ</footer>
+</div>
+
+<script>
+const DATA = {"Thang_1": {"main": {"ty_le_ton_that_tp": {"name": "Tỉ lệ tổn thất điện năng TP", "unit": "%", "ke_hoach": "4,28", "thang": 2.87, "luy_ke": 2.87, "so_sanh": -1.4100000000000001}, "gia_ban_dien": {"name": "Giá bán điện bình quân", "unit": "đ/kWh", "ke_hoach": 2255, "thang": "2259.44", "luy_ke": "2259.44", "so_sanh": null}, "dien_thuong_pham": {"name": "Điện thương phẩm", "unit": "kWh", "ke_hoach": 287877000, "thang": 23591564, "luy_ke": 23591564, "so_sanh": 8.195015232199863}, "doanh_thu": {"name": "Doanh thu tiền điện", "unit": "Đồng", "ke_hoach": null, "thang": 53303711215, "luy_ke": 53303711215, "so_sanh": null}, "thay_1pha": {"name": "Thay định kỳ c.tơ 1 pha", "unit": "Cái", "ke_hoach": 959, "thang": 84, "luy_ke": 84, "so_sanh": 8.75912408759124}, "thay_3pha": {"name": "Thay định kỳ c.tơ 3 pha", "unit": "Cái", "ke_hoach": 168, "thang": 32, "luy_ke": 32, "so_sanh": 19.047619047619047}, "ktra_sd": {"name": "Kiểm tra sử dụng điện", "unit": "Lượt K/h", "ke_hoach": 2915, "thang": 268, "luy_ke": 268, "so_sanh": 9.193825042881647}, "ktra_dinhky": {"name": "Kiểm tra định kỳ", "unit": "Lượt K/h", "ke_hoach": 4643, "thang": 1203, "luy_ke": 1203, "so_sanh": 25.909972000861515}, "thay_tu": {"name": "Thay định kỳ TU ", "unit": "Cái", "ke_hoach": 17, "thang": 2, "luy_ke": 2, "so_sanh": 11.76470588235294}, "thay_ti": {"name": "Thay định kỳ TI trung, hạ", "unit": "Cái", "ke_hoach": 160, "thang": 24, "luy_ke": 24, "so_sanh": 15}}, "ton_that": {"trung_ap": {"ton_that_kwh_thang": 638544, "ton_that_kwh_luyke": null, "ty_le_thang": 2.07, "ty_le_luyke": null, "so_thang_truoc": 0.11}, "ha_ap": {"ton_that_kwh_thang": 291553, "ton_that_kwh_luyke": null, "ty_le_thang": 2.75, "ty_le_luyke": null, "so_thang_truoc": -0.05}, "don_vi": {"ton_that_kwh_thang": 930097, "ton_that_kwh_luyke": null, "ty_le_thang": "2.98", "ty_le_luyke": null, "so_thang_truoc": 0.19}}, "du_bao": {"tren_1tr": {"ke_hoach": 5202060, "thuc_te": 5125286, "sai_so": 0.01475838417857541, "danh_gia": "Đạt"}, "duoi_1tr": {"ke_hoach": 18257000, "thuc_te": 18466278, "sai_so": -0.011462890945938544, "danh_gia": "Đạt"}, "tong": {"ke_hoach": 23459060, "thuc_te": 23591564, "sai_so": -0.005648308158979942, "danh_gia": "Đạt"}}, "kh_moi": {"thang": 173, "luy_ke": 173}, "hdmbd": {"tong": 41722, "sinh_hoat": 38965, "ngoai_sinh_hoat": 2757}, "truy_thu": {"hu_hong_do_dem": {"name": "Truy thu hư hỏng đo đếm (KWh)", "ke_hoach": 154793, "thang": 3960, "luy_ke": 3960, "so_sanh": 0.025582552182592234}, "trom_cap": {"name": "Truy thu trộm cắp điện (KWh)", "ke_hoach": 3282, "thang": 0, "luy_ke": 0, "so_sanh": 0}, "sai_gia": {"name": "Truy thu sai giá (đồng)", "ke_hoach": 119347147, "thang": 8826609, "luy_ke": 8826609, "so_sanh": 0.07395743611701082}, "sai_so_ho": {"name": "Truy thu sai số hộ (đồng)", "ke_hoach": 2016645, "thang": 0, "luy_ke": 0, "so_sanh": 0}}}, "Thang_2": {"main": {"ty_le_ton_that_tp": {"name": "Tỉ lệ tổn thất điện năng TP", "unit": "%", "ke_hoach": 4.28, "thang": 4.27, "luy_ke": 3.53, "so_sanh": -0.7500000000000004}, "gia_ban_dien": {"name": "Giá bán điện bình quân", "unit": "đ/kWh", "ke_hoach": 2255, "thang": 2296.65, "luy_ke": 2276.84, "so_sanh": 21.840000000000146}, "dien_thuong_pham": {"name": "Điện thương phẩm", "unit": "kWh", "ke_hoach": 287877000, "thang": 20713537, "luy_ke": 44305101, "so_sanh": 0.15390288560739482}, "doanh_thu": {"name": "Doanh thu tiền điện", "unit": "Đồng", "ke_hoach": null, "thang": 47571724142, "luy_ke": 100875435357, "so_sanh": null}, "thay_1pha": {"name": "Thay định kỳ c.tơ 1 pha", "unit": "Cái", "ke_hoach": 959, "thang": 47, "luy_ke": 131, "so_sanh": 0.13660062565172054}, "thay_3pha": {"name": "Thay định kỳ c.tơ 3 pha", "unit": "Cái", "ke_hoach": 168, "thang": 1, "luy_ke": 33, "so_sanh": 0.19642857142857142}, "ktra_sd": {"name": "Kiểm tra sử dụng điện", "unit": "Lượt K/h", "ke_hoach": 2915, "thang": 83, "luy_ke": 351, "so_sanh": 0.12041166380789023}, "ktra_dinhky": {"name": "Kiểm tra định kỳ", "unit": "Lượt K/h", "ke_hoach": 4643, "thang": 363, "luy_ke": 1566, "so_sanh": 0.3372819297867758}, "thay_tu": {"name": "Thay định kỳ TU ", "unit": "Cái", "ke_hoach": 17, "thang": 6, "luy_ke": 8, "so_sanh": 0.47058823529411764}, "thay_ti": {"name": "Thay định kỳ TI trung, hạ", "unit": "Cái", "ke_hoach": 160, "thang": 3, "luy_ke": 27, "so_sanh": 0.16875}}, "ton_that": {"trung_ap": {"ton_that_kwh_thang": 634352, "ton_that_kwh_luyke": 1272896, "ty_le_thang": 2.29, "ty_le_luyke": 2.18, "so_thang_truoc": 0.22}, "ha_ap": {"ton_that_kwh_thang": 366203, "ton_that_kwh_luyke": 657756, "ty_le_thang": 3.43, "ty_le_luyke": 3.09, "so_thang_truoc": 0.68}, "don_vi": {"ton_that_kwh_thang": 1000555, "ton_that_kwh_luyke": 1930652, "ty_le_thang": 3.56, "ty_le_luyke": 3.25, "so_thang_truoc": 0.58}}, "du_bao": {"tren_1tr": {"ke_hoach": 5958300, "thuc_te": 5880844, "sai_so": 0.01299968111709716, "danh_gia": "Đạt"}, "duoi_1tr": {"ke_hoach": 14841700, "thuc_te": 14832693, "sai_so": 0.000606871180525142, "danh_gia": "Đạt"}, "tong": {"ke_hoach": 20800000, "thuc_te": 20713537, "sai_so": 0.004156875, "danh_gia": "Đạt"}}, "kh_moi": {"thang": 79, "luy_ke": 252}, "hdmbd": {"tong": 41801, "sinh_hoat": 39024, "ngoai_sinh_hoat": 2777}, "truy_thu": {"hu_hong_do_dem": {"name": "Truy thu hư hỏng đo đếm (KWh)", "ke_hoach": 154793, "thang": 5626, "luy_ke": 9586, "so_sanh": 0.06192786495513363}, "trom_cap": {"name": "Truy thu trộm cắp điện (KWh)", "ke_hoach": 3282, "thang": 0, "luy_ke": 0, "so_sanh": 0}, "sai_gia": {"name": "Truy thu sai giá (đồng)", "ke_hoach": 119347147, "thang": 0, "luy_ke": 8826609, "so_sanh": 0.07395743611701082}, "sai_so_ho": {"name": "Truy thu sai số hộ (đồng)", "ke_hoach": 2016645, "thang": 0, "luy_ke": 0, "so_sanh": 0}}}, "Thang_3": {"main": {"ty_le_ton_that_tp": {"name": "Tỉ lệ tổn thất điện năng TP", "unit": "%", "ke_hoach": 4.28, "thang": 2.8, "luy_ke": 3.26, "so_sanh": -1.0200000000000005}, "gia_ban_dien": {"name": "Giá bán điện bình quân", "unit": "đ/kWh", "ke_hoach": 2255, "thang": 2317.24, "luy_ke": 2291.02, "so_sanh": 36.01999999999998}, "dien_thuong_pham": {"name": "Điện thương phẩm", "unit": "kWh", "ke_hoach": 287877000, "thang": 23974049, "luy_ke": 68279150, "so_sanh": 0.2371816782862125}, "doanh_thu": {"name": "Doanh thu tiền điện", "unit": "Đồng", "ke_hoach": null, "thang": 55553514628, "luy_ke": 156428949985, "so_sanh": null}, "thay_1pha": {"name": "Thay định kỳ c.tơ 1 pha", "unit": "Cái", "ke_hoach": 959, "thang": 76, "luy_ke": 207, "so_sanh": 0.21584984358706985}, "thay_3pha": {"name": "Thay định kỳ c.tơ 3 pha", "unit": "Cái", "ke_hoach": 168, "thang": 30, "luy_ke": 63, "so_sanh": 0.375}, "ktra_sd": {"name": "Kiểm tra sử dụng điện", "unit": "Lượt K/h", "ke_hoach": 2915, "thang": 766, "luy_ke": 1117, "so_sanh": 0.3831903945111492}, "ktra_dinhky": {"name": "Kiểm tra định kỳ", "unit": "Lượt K/h", "ke_hoach": 4643, "thang": 637, "luy_ke": 2203, "so_sanh": 0.47447770837820374}, "thay_tu": {"name": "Thay định kỳ TU ", "unit": "Cái", "ke_hoach": 17, "thang": 3, "luy_ke": 11, "so_sanh": 0.6470588235294118}, "thay_ti": {"name": "Thay định kỳ TI trung, hạ", "unit": "Cái", "ke_hoach": 160, "thang": 21, "luy_ke": 48, "so_sanh": 0.3}}, "ton_that": {"trung_ap": {"ton_that_kwh_thang": 780679, "ton_that_kwh_luyke": 2053575, "ty_le_thang": 2.31, "ty_le_luyke": 2.23, "so_thang_truoc": 0}, "ha_ap": {"ton_that_kwh_thang": 369794, "ton_that_kwh_luyke": 1027550, "ty_le_thang": 3.13, "ty_le_luyke": 3.11, "so_thang_truoc": -0.3}, "don_vi": {"ton_that_kwh_thang": 1150473, "ton_that_kwh_luyke": 3081125, "ty_le_thang": 3.34, "ty_le_luyke": 3.29, "so_thang_truoc": 0}}, "du_bao": {"tren_1tr": {"ke_hoach": 6870200, "thuc_te": 6771921, "sai_so": 0.01430511484381823, "danh_gia": "Đạt"}, "duoi_1tr": {"ke_hoach": 17929800, "thuc_te": 17202128, "sai_so": 0.04058450177916095, "danh_gia": "Ko Đạt"}, "tong": {"ke_hoach": 24800000, "thuc_te": 23974049, "sai_so": 0.033304475806451614, "danh_gia": "Ko Đạt"}}, "kh_moi": {"thang": 90, "luy_ke": 342}, "hdmbd": {"tong": 41695, "sinh_hoat": 38935, "ngoai_sinh_hoat": 2760}, "truy_thu": {"hu_hong_do_dem": {"name": "Truy thu hư hỏng đo đếm (KWh)", "ke_hoach": 154793, "thang": 27761, "luy_ke": 37347, "so_sanh": 0.24127060009173543}, "trom_cap": {"name": "Truy thu trộm cắp điện (KWh)", "ke_hoach": 3282, "thang": 0, "luy_ke": 0, "so_sanh": 0}, "sai_gia": {"name": "Truy thu sai giá (đồng)", "ke_hoach": 119347147, "thang": null, "luy_ke": 8826609, "so_sanh": 0.07395743611701082}, "sai_so_ho": {"name": "Truy thu sai số hộ (đồng)", "ke_hoach": 2016645, "thang": 14240, "luy_ke": 14240, "so_sanh": 0.007061232889278976}}}, "Thang_4": {"main": {"ty_le_ton_that_tp": {"name": "Tỉ lệ tổn thất điện năng TP", "unit": "%", "ke_hoach": 4.28, "thang": 4.61, "luy_ke": 3.63, "so_sanh": -0.6500000000000004}, "gia_ban_dien": {"name": "Giá bán điện bình quân", "unit": "đ/kWh", "ke_hoach": 2255, "thang": 2352.43, "luy_ke": 2307.67, "so_sanh": 52.67000000000007}, "dien_thuong_pham": {"name": "Điện thương phẩm", "unit": "kWh", "ke_hoach": 287877000, "thang": 25397230, "luy_ke": 93676380, "so_sanh": 0.3254041830365052}, "doanh_thu": {"name": "Doanh thu tiền điện", "unit": "Đồng", "ke_hoach": null, "thang": 59745126254, "luy_ke": 216174076239, "so_sanh": null}, "thay_1pha": {"name": "Thay định kỳ c.tơ 1 pha", "unit": "Cái", "ke_hoach": 959, "thang": 224, "luy_ke": 431, "so_sanh": 0.4494264859228363}, "thay_3pha": {"name": "Thay định kỳ c.tơ 3 pha", "unit": "Cái", "ke_hoach": 168, "thang": 2, "luy_ke": 65, "so_sanh": 0.3869047619047619}, "ktra_sd": {"name": "Kiểm tra sử dụng điện", "unit": "Lượt K/h", "ke_hoach": 2915, "thang": 159, "luy_ke": 1276, "so_sanh": 0.4377358490566038}, "ktra_dinhky": {"name": "Kiểm tra định kỳ", "unit": "Lượt K/h", "ke_hoach": 4643, "thang": 743, "luy_ke": 2946, "so_sanh": 0.6345035537368081}, "thay_tu": {"name": "Thay định kỳ TU ", "unit": "Cái", "ke_hoach": 17, "thang": 3, "luy_ke": 14, "so_sanh": 0.8235294117647058}, "thay_ti": {"name": "Thay định kỳ TI trung, hạ", "unit": "Cái", "ke_hoach": 160, "thang": 65, "luy_ke": 113, "so_sanh": 0.70625}}, "ton_that": {"trung_ap": {"ton_that_kwh_thang": 961473, "ton_that_kwh_luyke": 3015057, "ty_le_thang": 2.76, "ty_le_luyke": 2.37, "so_thang_truoc": 0.45}, "ha_ap": {"ton_that_kwh_thang": 360129, "ton_that_kwh_luyke": 1387679, "ty_le_thang": 2.8, "ty_le_luyke": 3.02, "so_thang_truoc": -0.33}, "don_vi": {"ton_that_kwh_thang": 1321602, "ton_that_kwh_luyke": 4402736, "ty_le_thang": 3.74, "ty_le_luyke": 3.41, "so_thang_truoc": 0.4}}, "du_bao": {"tren_1tr": {"ke_hoach": 6491500, "thuc_te": 6870456, "sai_so": -0.058377262574135405, "danh_gia": "Ko Đạt"}, "duoi_1tr": {"ke_hoach": 17528500, "thuc_te": 18526774, "sai_so": -0.05695147901988191, "danh_gia": "Ko Đạt"}, "tong": {"ke_hoach": 24020000, "thuc_te": 25397230, "sai_so": -0.057336802664446296, "danh_gia": "Ko Đạt"}}, "kh_moi": {"thang": 144, "luy_ke": 486}, "hdmbd": {"tong": 41800, "sinh_hoat": 39082, "ngoai_sinh_hoat": 2718}, "truy_thu": {"hu_hong_do_dem": {"name": "Truy thu hư hỏng đo đếm (KWh)", "ke_hoach": 154793, "thang": 4409, "luy_ke": 41756, "so_sanh": 0.2697538002364448}, "trom_cap": {"name": "Truy thu trộm cắp điện (KWh)", "ke_hoach": 3282, "thang": 0, "luy_ke": 0, "so_sanh": 0}, "sai_gia": {"name": "Truy thu sai giá (đồng)", "ke_hoach": 119347147, "thang": 20748738, "luy_ke": 29575347, "so_sanh": 0.247809417681346}, "sai_so_ho": {"name": "Truy thu sai số hộ (đồng)", "ke_hoach": 2016645, "thang": 3349804, "luy_ke": 3364044, "so_sanh": 1.6681389138891576}}}, "Thang_5": {"main": {"ty_le_ton_that_tp": {"name": "Tỉ lệ tổn thất điện năng TP", "unit": "%", "ke_hoach": 4.28, "thang": 5.04, "luy_ke": 3.94, "so_sanh": -0.3400000000000003}, "gia_ban_dien": {"name": "Giá bán điện bình quân", "unit": "đ/kWh", "ke_hoach": 2255, "thang": 2313.41, "luy_ke": 2308.9, "so_sanh": 53.90000000000009}, "dien_thuong_pham": {"name": "Điện thương phẩm", "unit": "kWh", "ke_hoach": 287877000, "thang": 25521349, "luy_ke": 119197729, "so_sanh": 0.4140578406750105}, "doanh_thu": {"name": "Doanh thu tiền điện", "unit": "Đồng", "ke_hoach": null, "thang": 59041438436, "luy_ke": 275215514675, "so_sanh": null}, "thay_1pha": {"name": "Thay định kỳ c.tơ 1 pha", "unit": "Cái", "ke_hoach": 959, "thang": 336, "luy_ke": 767, "so_sanh": 0.799791449426486}, "thay_3pha": {"name": "Thay định kỳ c.tơ 3 pha", "unit": "Cái", "ke_hoach": 168, "thang": 2, "luy_ke": 67, "so_sanh": 0.39880952380952384}, "ktra_sd": {"name": "Kiểm tra sử dụng điện", "unit": "Lượt K/h", "ke_hoach": 2915, "thang": 855, "luy_ke": 2131, "so_sanh": 0.7310463121783877}, "ktra_dinhky": {"name": "Kiểm tra định kỳ", "unit": "Lượt K/h", "ke_hoach": 4643, "thang": 644, "luy_ke": 3590, "so_sanh": 0.7732069782468232}, "thay_tu": {"name": "Thay định kỳ TU ", "unit": "Cái", "ke_hoach": 17, "thang": 0, "luy_ke": 14, "so_sanh": 0.8235294117647058}, "thay_ti": {"name": "Thay định kỳ TI trung, hạ", "unit": "Cái", "ke_hoach": 160, "thang": 13, "luy_ke": 126, "so_sanh": 0.7875}}, "ton_that": {"trung_ap": {"ton_that_kwh_thang": 1005828, "ton_that_kwh_luyke": 4020885, "ty_le_thang": 2.82, "ty_le_luyke": 2.47, "so_thang_truoc": 0.06}, "ha_ap": {"ton_that_kwh_thang": 389358, "ton_that_kwh_luyke": 1777037, "ty_le_thang": 3.24, "ty_le_luyke": 3.07, "so_thang_truoc": 0.44}, "don_vi": {"ton_that_kwh_thang": 1395186, "ton_that_kwh_luyke": 5797922, "ty_le_thang": 3.87, "ty_le_luyke": 3.51, "so_thang_truoc": 0.13}}, "du_bao": {"tren_1tr": {"ke_hoach": 7847669, "thuc_te": 7643391, "sai_so": 0.026030404697241945, "danh_gia": "Ko Đạt"}, "duoi_1tr": {"ke_hoach": 17328000, "thuc_te": 17877958, "sai_so": -0.031738111726685135, "danh_gia": "Ko Đạt"}, "tong": {"ke_hoach": 25175669, "thuc_te": 25521349, "sai_so": -0.01373071754319617, "danh_gia": "Đạt"}}, "kh_moi": {"thang": 149, "luy_ke": 635}, "hdmbd": {"tong": 41950, "sinh_hoat": 39220, "ngoai_sinh_hoat": 2730}, "truy_thu": {"hu_hong_do_dem": {"name": "Truy thu hư hỏng đo đếm (KWh)", "ke_hoach": 154793, "thang": 96229, "luy_ke": 137985, "so_sanh": 0.8914162785138863}, "trom_cap": {"name": "Truy thu trộm cắp điện (KWh)", "ke_hoach": 3282, "thang": 10797, "luy_ke": 10797, "so_sanh": 3.289762340036563}, "sai_gia": {"name": "Truy thu sai giá (đồng)", "ke_hoach": 119347147, "thang": 0, "luy_ke": 29575347, "so_sanh": 0.247809417681346}, "sai_so_ho": {"name": "Truy thu sai số hộ (đồng)", "ke_hoach": 2016645, "thang": 0, "luy_ke": 3364044, "so_sanh": 1.6681389138891576}}}, "Thang_6": {"main": {"ty_le_ton_that_tp": {"name": "Tỉ lệ tổn thất điện năng TP", "unit": "%", "ke_hoach": 4.28, "thang": 3.96, "luy_ke": 3.94, "so_sanh": -0.3400000000000003}, "gia_ban_dien": {"name": "Giá bán điện bình quân", "unit": "đ/kWh", "ke_hoach": 2255, "thang": 2281.95, "luy_ke": 2304.34, "so_sanh": 49.340000000000146}, "dien_thuong_pham": {"name": "Điện thương phẩm", "unit": "kWh", "ke_hoach": 287877000, "thang": 24270217, "luy_ke": 143467946, "so_sanh": 0.4983654338484839}, "doanh_thu": {"name": "Doanh thu tiền điện", "unit": "Đồng", "ke_hoach": null, "thang": 55383505450, "luy_ke": 330599020125, "so_sanh": null}, "thay_1pha": {"name": "Thay định kỳ c.tơ 1 pha", "unit": "Cái", "ke_hoach": 959, "thang": 31, "luy_ke": 798, "so_sanh": 0.8321167883211679}, "thay_3pha": {"name": "Thay định kỳ c.tơ 3 pha", "unit": "Cái", "ke_hoach": 168, "thang": 17, "luy_ke": 84, "so_sanh": 0.5}, "ktra_sd": {"name": "Kiểm tra sử dụng điện", "unit": "Lượt K/h", "ke_hoach": 2915, "thang": 478, "luy_ke": 2609, "so_sanh": 0.8950257289879932}, "ktra_dinhky": {"name": "Kiểm tra định kỳ", "unit": "Lượt K/h", "ke_hoach": 4643, "thang": 363, "luy_ke": 3953, "so_sanh": 0.8513891880249839}, "thay_tu": {"name": "Thay định kỳ TU ", "unit": "Cái", "ke_hoach": 17, "thang": 3, "luy_ke": 17, "so_sanh": 1}, "thay_ti": {"name": "Thay định kỳ TI trung, hạ", "unit": "Cái", "ke_hoach": 160, "thang": 6, "luy_ke": 132, "so_sanh": 0.825}}, "ton_that": {"trung_ap": {"ton_that_kwh_thang": 778567, "ton_that_kwh_luyke": 4799452, "ty_le_thang": 2.4, "ty_le_luyke": 2.46, "so_thang_truoc": -0.42}, "ha_ap": {"ton_that_kwh_thang": 331389, "ton_that_kwh_luyke": 2108426, "ty_le_thang": 2.94, "ty_le_luyke": 3.05, "so_thang_truoc": -0.3}, "don_vi": {"ton_that_kwh_thang": 1109956, "ton_that_kwh_luyke": 6907878, "ty_le_thang": 3.44, "ty_le_luyke": 3.5, "so_thang_truoc": -0.43}}, "du_bao": {"tren_1tr": {"ke_hoach": 8414500, "thuc_te": 7758542, "sai_so": 0.07795567175708598, "danh_gia": "Ko Đạt"}, "duoi_1tr": {"ke_hoach": 15669606, "thuc_te": 16511675, "sai_so": -0.053739002754759756, "danh_gia": "Ko Đạt"}, "tong": {"ke_hoach": 24084106, "thuc_te": 24270217, "sai_so": -0.007727544464386596, "danh_gia": "Đạt"}}, "kh_moi": {"thang": 124, "luy_ke": 759}, "hdmbd": {"tong": 41895, "sinh_hoat": 39200, "ngoai_sinh_hoat": 2695}, "truy_thu": {"hu_hong_do_dem": {"name": "Truy thu hư hỏng đo đếm (KWh)", "ke_hoach": 154793, "thang": 5762, "luy_ke": 143747, "so_sanh": 0.928640183987648}, "trom_cap": {"name": "Truy thu trộm cắp điện (KWh)", "ke_hoach": 3282, "thang": 6, "luy_ke": 10803, "so_sanh": 3.2915904936014626}, "sai_gia": {"name": "Truy thu sai giá (đồng)", "ke_hoach": 119347147, "thang": 21927790, "luy_ke": 51503137, "so_sanh": 0.43154057968390314}, "sai_so_ho": {"name": "Truy thu sai số hộ (đồng)", "ke_hoach": 2016645, "thang": 0, "luy_ke": 3364044, "so_sanh": 1.6681389138891576}}}};
+const MONTH_KEYS = ['Thang_1','Thang_2','Thang_3','Thang_4','Thang_5','Thang_6'];
+const MONTH_LABELS = ['Th01','Th02','Th03','Th04','Th05','Th06'];
+const COPPER = '#f0a468', COPPER_BR = '#ffc48a', VOLT = '#5eead4', DANGER='#f4867f', TEXTMID='#b7cbdb', TEXTLOW='#7e97ab';
+
+let currentIdx = 5; // default: Tháng 6 (most recent)
+
+function numVN(v, decimals){
+  if(v === null || v === undefined) return '—';
+  if(typeof v === 'string') v = parseFloat(v.replace(',', '.'));
+  if(isNaN(v)) return '—';
+  return v.toLocaleString('vi-VN', {maximumFractionDigits: decimals ?? 0, minimumFractionDigits: 0});
+}
+function toNum(v){
+  if(v === null || v === undefined) return null;
+  if(typeof v === 'string') v = parseFloat(v.replace(',', '.'));
+  return isNaN(v) ? null : v;
+}
+function pct(v, decimals=1){
+  const n = toNum(v);
+  if(n === null) return '—';
+  return (n>=0?'+':'') + n.toLocaleString('vi-VN',{maximumFractionDigits:decimals}) + '%';
+}
+
+// ===== Tabs =====
+const tabsEl = document.getElementById('tabs');
+MONTH_KEYS.forEach((k, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'tab' + (i===currentIdx ? ' active' : '');
+  btn.textContent = 'Tháng ' + (i+1) + ' / 2026';
+  btn.onclick = () => { currentIdx = i; render(); };
+  btn.dataset.idx = i;
+  tabsEl.appendChild(btn);
+});
+
+function setActiveTab(){
+  document.querySelectorAll('.tab').forEach(t => {
+    t.classList.toggle('active', parseInt(t.dataset.idx) === currentIdx);
+  });
+}
+
+// ===== KPI cards =====
+function renderKPIs(){
+  const d = DATA[MONTH_KEYS[currentIdx]];
+  const grid = document.getElementById('kpiGrid');
+  grid.innerHTML = '';
+
+  const KE_HOACH_NAM_DTP = 287877000;
+  const dtpLuyKe = toNum(d.main.dien_thuong_pham.luy_ke);
+  const dtpAchievedPct = dtpLuyKe !== null ? (dtpLuyKe / KE_HOACH_NAM_DTP * 100) : null;
+
+  const items = [
+    { label: 'Điện thương phẩm (tháng)', val: numVN(d.main.dien_thuong_pham.thang), unit: 'kWh', delta: dtpAchievedPct, deltaLabel: `đạt kế hoạch năm (${numVN(KE_HOACH_NAM_DTP)} kWh)`, extra: 'Lũy kế: ' + numVN(dtpLuyKe) + ' kWh', isAchievement: true },
+    { label: 'Doanh thu tiền điện (tháng)', val: numVN(toNum(d.main.doanh_thu.thang)/1e9, 1), unit: 'tỷ đồng', delta: null, deltaLabel: null, extra: 'Lũy kế: ' + numVN(toNum(d.main.doanh_thu.luy_ke)/1e9, 1) + ' tỷ đồng' },
+    { label: 'Giá bán điện bình quân', val: numVN(d.main.gia_ban_dien.thang, 2), unit: 'đ/kWh', delta: d.main.gia_ban_dien.so_sanh, deltaLabel: 'đ so KH', isAbs:true, extra: 'Lũy kế: ' + numVN(d.main.gia_ban_dien.luy_ke, 2) + ' đ/kWh<br>Kế hoạch giao: ' + numVN(toNum(d.main.gia_ban_dien.ke_hoach), 0) + ' đ/kWh' },
+    { label: 'Tỉ lệ tổn thất điện năng TP', val: numVN(d.main.ty_le_ton_that_tp.thang, 2), unit: '% tháng', delta: d.main.ty_le_ton_that_tp.so_sanh, deltaLabel: 'so kế hoạch', isPP:true, extra: 'Lũy kế: ' + numVN(d.main.ty_le_ton_that_tp.luy_ke, 2) + '%<br>Kế hoạch giao: ' + numVN(toNum(d.main.ty_le_ton_that_tp.ke_hoach), 2) + '%' },
+    { label: 'Khách hàng phát triển mới', val: numVN(d.kh_moi.thang), unit: 'KH / tháng', delta: null, deltaLabel: 'lũy kế ' + numVN(d.kh_moi.luy_ke) },
+    { label: 'Tổng hợp đồng mua bán điện', val: numVN(d.hdmbd.tong), unit: 'hợp đồng', delta: null, deltaLabel: d.hdmbd.sinh_hoat ? `${numVN(d.hdmbd.sinh_hoat)} sinh hoạt` : null, extra: d.hdmbd.ngoai_sinh_hoat !== null && d.hdmbd.ngoai_sinh_hoat !== undefined ? 'Ngoài sinh hoạt: ' + numVN(d.hdmbd.ngoai_sinh_hoat) + ' hợp đồng' : null },
+  ];
+
+  items.forEach(it => {
+    const card = document.createElement('div');
+    card.className = 'kpi';
+    let deltaHtml = '';
+    if(it.delta !== null && it.delta !== undefined){
+      const n = toNum(it.delta);
+      if(it.isAchievement){
+        deltaHtml = `<div class="delta flat">${n===null?'—':numVN(n,1)}% ${it.deltaLabel}</div>`;
+      } else {
+      const cls = n === null ? 'flat' : (it.isAbs ? (n>0?'up':(n<0?'down':'flat')) : (n>0?'up':(n<0?'down':'flat')));
+      const arrow = n === null ? '' : (n>0 ? '▲' : (n<0 ? '▼' : '●'));
+      const suffix = it.isPP ? ' đ.b.' : (it.isAbs ? '' : '%');
+      deltaHtml = `<div class="delta ${cls}">${arrow} ${n===null?'—':numVN(Math.abs(n), (it.isAbs || it.isPP)?2:1)}${suffix} ${it.deltaLabel}</div>`;
+      }
+    } else if(it.deltaLabel){
+      deltaHtml = `<div class="delta flat">${it.deltaLabel}</div>`;
+    }
+    card.innerHTML = `
+      <div class="label">${it.label}</div>
+      <div class="value">${it.val}<span class="unit">${it.unit}</span></div>
+      ${it.extra ? `<div class="extra-line">${it.extra}</div>` : ''}
+      ${deltaHtml}
+    `;
+    grid.appendChild(card);
+  });
+}
+
+// ===== Charts =====
+let chartRevenue, chartLoss, chartPrice, chartCustomers, chartContractsTrend;
+
+Chart.defaults.font.family = "'Inter', sans-serif";
+Chart.defaults.color = TEXTMID;
+Chart.defaults.font.size = 11.5;
+
+function baseGrid(){
+  return { color: 'rgba(170,205,230,0.10)', drawTicks: false };
+}
+
+// Plugin: highlights the currently selected month with a vertical band across the chart
+const monthHighlightPlugin = {
+  id: 'monthHighlight',
+  beforeDatasetsDraw(chart, args, opts){
+    const idx = opts && opts.idx;
+    if(idx === undefined || idx === null) return;
+    const xScale = chart.scales.x;
+    if(!xScale) return;
+    const { ctx, chartArea } = chart;
+    const n = xScale.ticks.length || MONTH_KEYS.length;
+    const slot = (chartArea.right - chartArea.left) / n;
+    const left = chartArea.left + slot * idx;
+    ctx.save();
+    ctx.fillStyle = 'rgba(240,164,104,0.08)';
+    ctx.fillRect(left, chartArea.top, slot, chartArea.bottom - chartArea.top);
+    ctx.strokeStyle = 'rgba(240,164,104,0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(left + 0.5, chartArea.top);
+    ctx.lineTo(left + 0.5, chartArea.bottom);
+    ctx.moveTo(left + slot - 0.5, chartArea.top);
+    ctx.lineTo(left + slot - 0.5, chartArea.bottom);
+    ctx.stroke();
+    ctx.restore();
+  }
+};
+Chart.register(monthHighlightPlugin);
+
+// Helpers to build per-index arrays that highlight the selected month
+function barHighlight(baseColor, activeColor, idx){
+  return MONTH_KEYS.map((_, i) => i === idx ? activeColor : baseColor);
+}
+function pointRadiusHighlight(idx, normal, active){
+  return MONTH_KEYS.map((_, i) => i === idx ? (active ?? 7) : (normal ?? 3));
+}
+function pointBorderHighlight(idx){
+  return MONTH_KEYS.map((_, i) => i === idx ? 2 : 0);
+}
+
+const allTrendCharts = [];
+function refreshMonthHighlights(){
+  allTrendCharts.forEach(chart => {
+    if(!chart.options.plugins.monthHighlight) chart.options.plugins.monthHighlight = {};
+    chart.options.plugins.monthHighlight.idx = currentIdx;
+    chart.data.datasets.forEach(ds => {
+      if(ds._barBase){ ds.backgroundColor = barHighlight(ds._barBase, ds._barActive, currentIdx); }
+      if(ds._isPointLine){
+        ds.pointRadius = pointRadiusHighlight(currentIdx, 3, 7);
+        ds.pointBorderWidth = pointBorderHighlight(currentIdx);
+        ds.pointBorderColor = '#ffffff';
+      }
+    });
+    chart.update();
+  });
+}
+
+function buildRevenueChart(){
+  const ctx = document.getElementById('chartRevenue');
+  const bars = MONTH_KEYS.map(k => toNum(DATA[k].main.dien_thuong_pham.thang));
+  const line = MONTH_KEYS.map(k => toNum(DATA[k].main.doanh_thu.luy_ke)/1e9);
+  chartRevenue = new Chart(ctx, {
+    data: {
+      labels: MONTH_LABELS,
+      datasets: [
+        { type:'bar', label:'Điện thương phẩm (kWh/tháng)', data: bars, backgroundColor: barHighlight('rgba(232,151,90,0.45)','rgba(232,151,90,0.95)',currentIdx), borderRadius:4, yAxisID:'y', order:2, barPercentage:0.55, _barBase:'rgba(232,151,90,0.45)', _barActive:'rgba(232,151,90,0.95)' },
+        { type:'line', label:'Doanh thu lũy kế (tỷ đồng)', data: line, borderColor: VOLT, backgroundColor: VOLT, pointRadius: pointRadiusHighlight(currentIdx,3,7), pointBackgroundColor: VOLT, tension:0.35, yAxisID:'y1', order:1, borderWidth:2.5, _isPointLine:true }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{ legend:{ display:true, position:'bottom', labels:{boxWidth:10, boxHeight:10, usePointStyle:true, pointStyle:'rectRounded'} },
+        tooltip:{ backgroundColor:'#142c48', borderColor:'rgba(170,205,230,0.25)', borderWidth:1, titleColor:'#f1f6fa', bodyColor:'#b7cbdb' },
+        monthHighlight:{ idx: currentIdx } },
+      scales:{
+        x:{ grid:{ display:false } },
+        y:{ position:'left', grid: baseGrid(), title:{ display:true, text:'kWh/tháng', color: TEXTLOW, font:{size:10.5} } },
+        y1:{ position:'right', grid:{ display:false }, title:{ display:true, text:'tỷ đồng (lũy kế)', color: TEXTLOW, font:{size:10.5} } }
+      }
+    }
+  });
+  allTrendCharts.push(chartRevenue);
+}
+
+function buildLossChart(){
+  const ctx = document.getElementById('chartLoss');
+  const trung = MONTH_KEYS.map(k => toNum(DATA[k].ton_that.trung_ap.ty_le_luyke));
+  const ha = MONTH_KEYS.map(k => toNum(DATA[k].ton_that.ha_ap.ty_le_luyke));
+  const donvi = MONTH_KEYS.map(k => toNum(DATA[k].ton_that.don_vi.ty_le_luyke));
+  chartLoss = new Chart(ctx, {
+    type:'line',
+    data:{
+      labels: MONTH_LABELS,
+      datasets:[
+        { label:'Trung áp', data: trung, borderColor: COPPER, backgroundColor:'transparent', tension:0.35, pointRadius: pointRadiusHighlight(currentIdx,3,7), borderWidth:2, _isPointLine:true },
+        { label:'Hạ áp', data: ha, borderColor: VOLT, backgroundColor:'transparent', tension:0.35, pointRadius: pointRadiusHighlight(currentIdx,3,7), borderWidth:2, _isPointLine:true },
+        { label:'Toàn đơn vị', data: donvi, borderColor: '#ffffff', backgroundColor:'transparent', tension:0.35, pointRadius: pointRadiusHighlight(currentIdx,3,7), borderWidth:2, borderDash:[4,3], _isPointLine:true },
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ display:true, position:'bottom', labels:{boxWidth:10, boxHeight:10, usePointStyle:true, pointStyle:'circle'} },
+        tooltip:{ backgroundColor:'#142c48', borderColor:'rgba(170,205,230,0.25)', borderWidth:1, titleColor:'#f1f6fa', bodyColor:'#b7cbdb',
+          callbacks:{ label: (c) => `${c.dataset.label}: ${c.parsed.y}%` } },
+        monthHighlight:{ idx: currentIdx } },
+      scales:{ x:{ grid:{ display:false } }, y:{ grid: baseGrid(), title:{ display:true, text:'% lũy kế', color:TEXTLOW, font:{size:10.5} } } }
+    }
+  });
+  allTrendCharts.push(chartLoss);
+}
+
+function buildPriceChart(){
+  const ctx = document.getElementById('chartPrice');
+  const plan = MONTH_KEYS.map(k => toNum(DATA[k].main.gia_ban_dien.ke_hoach));
+  const actual = MONTH_KEYS.map(k => toNum(DATA[k].main.gia_ban_dien.thang));
+  chartPrice = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels: MONTH_LABELS,
+      datasets:[
+        { label:'Kế hoạch', data: plan, backgroundColor: barHighlight('rgba(183,203,219,0.22)','rgba(183,203,219,0.55)',currentIdx), borderRadius:4, barPercentage:0.6, _barBase:'rgba(183,203,219,0.22)', _barActive:'rgba(183,203,219,0.55)' },
+        { label:'Thực hiện', data: actual, backgroundColor: barHighlight('rgba(232,151,90,0.65)','rgba(232,151,90,0.98)',currentIdx), borderRadius:4, barPercentage:0.6, _barBase:'rgba(232,151,90,0.65)', _barActive:'rgba(232,151,90,0.98)' },
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ display:true, position:'bottom', labels:{boxWidth:10, boxHeight:10} },
+        tooltip:{ backgroundColor:'#142c48', borderColor:'rgba(170,205,230,0.25)', borderWidth:1, titleColor:'#f1f6fa', bodyColor:'#b7cbdb' },
+        monthHighlight:{ idx: currentIdx } },
+      scales:{ x:{ grid:{ display:false } }, y:{ grid: baseGrid(), title:{ display:true, text:'đ/kWh', color:TEXTLOW, font:{size:10.5} } } }
+    }
+  });
+  allTrendCharts.push(chartPrice);
+}
+
+function buildCustomersChart(){
+  const ctx = document.getElementById('chartCustomers');
+  const thang = MONTH_KEYS.map(k => toNum(DATA[k].kh_moi.thang));
+  const luyke = MONTH_KEYS.map(k => toNum(DATA[k].kh_moi.luy_ke));
+  chartCustomers = new Chart(ctx, {
+    data:{
+      labels: MONTH_LABELS,
+      datasets:[
+        { type:'bar', label:'KH mới trong tháng', data: thang, backgroundColor: barHighlight('rgba(94,234,212,0.5)','rgba(94,234,212,0.95)',currentIdx), borderRadius:4, barPercentage:0.55, yAxisID:'y', _barBase:'rgba(94,234,212,0.5)', _barActive:'rgba(94,234,212,0.95)' },
+        { type:'line', label:'Lũy kế', data: luyke, borderColor: COPPER_BR, backgroundColor: COPPER_BR, pointRadius: pointRadiusHighlight(currentIdx,3,7), tension:0.3, borderWidth:2.5, yAxisID:'y1', _isPointLine:true },
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{ legend:{ display:true, position:'bottom', labels:{boxWidth:10, boxHeight:10, usePointStyle:true, pointStyle:'rectRounded'} },
+        tooltip:{ backgroundColor:'#142c48', borderColor:'rgba(170,205,230,0.25)', borderWidth:1, titleColor:'#f1f6fa', bodyColor:'#b7cbdb' },
+        monthHighlight:{ idx: currentIdx } },
+      scales:{
+        x:{ grid:{ display:false } },
+        y:{ position:'left', grid: baseGrid(), title:{ display:true, text:'KH/tháng', color:TEXTLOW, font:{size:10.5} } },
+        y1:{ position:'right', grid:{ display:false }, title:{ display:true, text:'lũy kế', color:TEXTLOW, font:{size:10.5} } }
+      }
+    }
+  });
+  allTrendCharts.push(chartCustomers);
+}
+
+function renderContractsStats(){
+  const el = document.getElementById('contractsStats');
+  const d = DATA[MONTH_KEYS[currentIdx]].hdmbd;
+  const tong = toNum(d.tong);
+  const sh = toNum(d.sinh_hoat);
+  const nsh = toNum(d.ngoai_sinh_hoat);
+  const shPct = (tong && sh !== null) ? (sh/tong*100).toFixed(1) : null;
+  const nshPct = (tong && nsh !== null) ? (nsh/tong*100).toFixed(1) : null;
+  el.innerHTML = `
+    <div class="cstat">
+      <div class="clabel">Sinh hoạt</div>
+      <div class="cval">${numVN(sh)}</div>
+      <div class="cshare">${shPct !== null ? shPct+'% tổng số' : ''}</div>
+    </div>
+    <div class="cstat">
+      <div class="clabel">Ngoài sinh hoạt</div>
+      <div class="cval">${numVN(nsh)}</div>
+      <div class="cshare">${nshPct !== null ? nshPct+'% tổng số' : ''}</div>
+    </div>
+    <div class="cstat total">
+      <div class="clabel">Tổng số HĐMBĐ</div>
+      <div class="cval">${numVN(tong)}</div>
+      <div class="cshare">hợp đồng</div>
+    </div>
+  `;
+}
+
+function buildContractsTrendChart(){
+  const ctx = document.getElementById('chartContractsTrend');
+  const tong = MONTH_KEYS.map(k => toNum(DATA[k].hdmbd.tong));
+  chartContractsTrend = new Chart(ctx, {
+    type:'line',
+    data:{
+      labels: MONTH_LABELS,
+      datasets:[{ label:'Tổng số HĐMBĐ', data: tong, borderColor: COPPER_BR, backgroundColor:'rgba(232,151,90,0.12)', fill:true, tension:0.3, pointRadius: pointRadiusHighlight(currentIdx,3,7), borderWidth:2.5, _isPointLine:true }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ display:false },
+        tooltip:{ backgroundColor:'#142c48', borderColor:'rgba(170,205,230,0.25)', borderWidth:1, titleColor:'#f1f6fa', bodyColor:'#b7cbdb' },
+        monthHighlight:{ idx: currentIdx } },
+      scales:{ x:{ grid:{ display:false } }, y:{ grid: baseGrid(), title:{ display:true, text:'hợp đồng', color:TEXTLOW, font:{size:10.5} } } }
+    }
+  });
+  allTrendCharts.push(chartContractsTrend);
+}
+
+// ===== Progress table =====
+const PROGRESS_ITEMS = [
+  { key:'thay_1pha', name:'Thay định kỳ công tơ 1 pha' },
+  { key:'thay_3pha', name:'Thay định kỳ công tơ 3 pha' },
+  { key:'ktra_sd', name:'Kiểm tra sử dụng điện' },
+  { key:'ktra_dinhky', name:'Kiểm tra định kỳ' },
+  { key:'thay_tu', name:'Thay định kỳ TU' },
+  { key:'thay_ti', name:'Thay định kỳ TI trung, hạ' },
+];
+
+function renderProgress(){
+  const d = DATA[MONTH_KEYS[currentIdx]];
+  const body = document.getElementById('progressBody');
+  body.innerHTML = '';
+  PROGRESS_ITEMS.forEach(item => {
+    const rec = d.main[item.key];
+    const plan = toNum(rec.ke_hoach);
+    const luyke = toNum(rec.luy_ke);
+    let ratio = (plan && luyke !== null) ? (luyke/plan*100) : 0;
+    const capped = Math.min(ratio, 100);
+    const over = ratio > 100;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="name">${item.name}</td>
+      <td class="num">${numVN(plan)} ${rec.unit || ''}</td>
+      <td class="num">${numVN(luyke)} ${rec.unit || ''}</td>
+      <td><div class="bar-track"><div class="bar-fill ${over?'over':''}" style="width:${capped}%"></div></div></td>
+      <td class="num">${ratio.toFixed(1)}%</td>
+    `;
+    body.appendChild(tr);
+  });
+}
+
+// ===== Truy thu progress table =====
+const TRUY_THU_ITEMS = [
+  { key:'hu_hong_do_dem', name:'Truy thu hư hỏng đo đếm', unit:'kWh' },
+  { key:'trom_cap', name:'Truy thu trộm cắp điện', unit:'kWh' },
+  { key:'sai_gia', name:'Truy thu sai giá', unit:'đồng' },
+  { key:'sai_so_ho', name:'Truy thu sai số hộ', unit:'đồng' },
+];
+
+function renderTruyThu(){
+  const d = DATA[MONTH_KEYS[currentIdx]];
+  const body = document.getElementById('truyThuBody');
+  if(!body) return;
+  body.innerHTML = '';
+  if(!d.truy_thu) return;
+  TRUY_THU_ITEMS.forEach(item => {
+    const rec = d.truy_thu[item.key];
+    if(!rec) return;
+    const plan = toNum(rec.ke_hoach);
+    const luyke = toNum(rec.luy_ke);
+    let ratio = (plan && luyke !== null) ? (luyke/plan*100) : 0;
+    const capped = Math.min(ratio, 100);
+    const over = ratio > 100;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="name">${item.name}</td>
+      <td class="num">${numVN(plan)} ${item.unit}</td>
+      <td class="num">${numVN(luyke)} ${item.unit}</td>
+      <td><div class="bar-track"><div class="bar-fill ${over?'over':''}" style="width:${capped}%"></div></div></td>
+      <td class="num">${ratio.toFixed(1)}%</td>
+    `;
+    body.appendChild(tr);
+  });
+}
+
+// ===== Forecast cards =====
+function renderForecast(){
+  const d = DATA[MONTH_KEYS[currentIdx]].du_bao;
+  const grid = document.getElementById('forecastGrid');
+  grid.innerHTML = '';
+  const names = { tren_1tr:'Khách hàng > 1 triệu kWh', duoi_1tr:'Khách hàng < 1 triệu kWh', tong:'Tổng điện thương phẩm' };
+  Object.keys(names).forEach(k => {
+    const rec = d[k];
+    const badgeClass = rec.danh_gia === 'Đạt' ? 'dat' : 'kodat';
+    const card = document.createElement('div');
+    card.className = 'forecast-card';
+    card.innerHTML = `
+      <div class="fname">${names[k]} <span class="badge ${badgeClass}" style="float:right">${rec.danh_gia}</span></div>
+      <div class="frow"><span>Kế hoạch</span><b>${numVN(rec.ke_hoach)}</b></div>
+      <div class="frow"><span>Thực tế</span><b>${numVN(rec.thuc_te)}</b></div>
+      <div class="frow"><span>Sai số</span><b>${pct(toNum(rec.sai_so)*100,2)}</b></div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function render(){
+  setActiveTab();
+  renderKPIs();
+  renderProgress();
+  renderTruyThu();
+  renderForecast();
+  renderContractsStats();
+  refreshMonthHighlights();
+}
+
+buildRevenueChart();
+buildLossChart();
+buildPriceChart();
+buildCustomersChart();
+buildContractsTrendChart();
+render();
+
+// subtle waveform breathing animation on header signature
+(function(){
+  const path = document.getElementById('wavePath');
+  if(!path) return;
+  let t = 0;
+  function animate(){
+    t += 0.015;
+    const amp = 60 + Math.sin(t*0.7)*10;
+    const d = `M -20 130 Q 20 ${130-amp}, 60 130 T 140 130 T 220 130 T 300 130 T 380 130 T 460 130 T 540 130 T 620 130`;
+    path.setAttribute('d', d);
+    requestAnimationFrame(animate);
+  }
+  animate();
+})();
+</script>
+</body>
+</html>
